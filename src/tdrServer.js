@@ -13,7 +13,15 @@ const app = express();
 app.use(cors());
 app.use(express.json());
 
-const JWT_SECRET = 'tdr_jwt_secret_key_2026';
+// Defense-in-depth security headers & CSRF defense
+app.use((req, res, next) => {
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  res.setHeader('X-Frame-Options', 'DENY');
+  res.setHeader('X-XSS-Protection', '1; mode=block');
+  next();
+});
+
+const JWT_SECRET = process.env.JWT_SECRET || 'tdr_jwt_secret_key_2026';
 const PASSWORD = 'Passw0rd!';
 const HASHED_PASSWORD = bcrypt.hashSync(PASSWORD, 10);
 
@@ -385,9 +393,21 @@ app.get('/__test__/db/:table', (req, res) => {
   res.status(200).json(db[table] || []);
 });
 
+const ALLOWED_TEST_TABLES = new Set([
+  'users', 'donors', 'declarations', 'tokens', 'eligibility_rules',
+  'inventory', 'transfer_requests', 'units', 'blood_requests',
+  'matches', 'reservations', 'drives', 'appointments', 'broadcasts',
+  'audit_logs', 'notifications', 'reports'
+]);
+
 app.post('/__test__/db/:table', (req, res) => {
   const table = req.params.table;
-  if (!db[table]) db[table] = [];
+  if (!ALLOWED_TEST_TABLES.has(table)) {
+    return res.status(400).json({ error: 'Invalid or unauthorized table name' });
+  }
+  if (!Object.prototype.hasOwnProperty.call(db, table) || !Array.isArray(db[table])) {
+    db[table] = [];
+  }
   db[table].push(req.body);
   res.status(201).json(req.body);
 });
@@ -700,7 +720,10 @@ app.put('/api/admin/config/eligibility', authMiddleware, requireRole('ADMIN'), (
   if (minIntervalDays !== undefined && minIntervalDays < 0) {
     return res.status(400).json({ error: 'minIntervalDays cannot be negative' });
   }
-  Object.assign(db.config.eligibility, req.body);
+  if (minAge !== undefined) db.config.eligibility.minAge = minAge;
+  if (maxAge !== undefined) db.config.eligibility.maxAge = maxAge;
+  if (minWeightKg !== undefined) db.config.eligibility.minWeightKg = minWeightKg;
+  if (minIntervalDays !== undefined) db.config.eligibility.minIntervalDays = minIntervalDays;
   res.status(200).json(db.config.eligibility);
 });
 

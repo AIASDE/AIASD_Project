@@ -39,7 +39,7 @@ async function main() {
     {
       cwd: path.resolve(__dirname, 'bloodbank-tests'),
       stdio: 'inherit',
-      shell: true,
+      shell: false,
       env: { ...process.env, BASE_URL: 'http://localhost:3000' }
     }
   );

@@ -105,9 +105,14 @@ class DonorService {
       throw new AppError(`Donor with id '${donorId}' not found`, 404, 'DONOR_NOT_FOUND');
     }
 
-    // Privacy Protection Rule:
-    // If requestingUser is a HOSPITAL or PATIENT, strip phone and medical history!
-    if (requestingUser && (requestingUser.role === 'HOSPITAL' || requestingUser.role === 'PATIENT')) {
+    // Privacy Protection Rule (DPDPA 2023 & IDOR defense):
+    // If requestingUser is a HOSPITAL, PATIENT, or another DONOR, strip phone and medical history!
+    if (
+      requestingUser &&
+      (requestingUser.role === 'HOSPITAL' ||
+       requestingUser.role === 'PATIENT' ||
+       (requestingUser.role === 'DONOR' && requestingUser.userId !== donorId))
+    ) {
       return sanitizeDonorForRequester(donor);
     }
 
@@ -117,8 +122,13 @@ class DonorService {
   async listDonors(filters, requestingUser) {
     const donors = await donorRepository.listDonors(filters);
 
-    if (requestingUser && (requestingUser.role === 'HOSPITAL' || requestingUser.role === 'PATIENT')) {
-      return donors.map(d => sanitizeDonorForRequester(d));
+    if (requestingUser && (requestingUser.role === 'HOSPITAL' || requestingUser.role === 'PATIENT' || requestingUser.role === 'DONOR')) {
+      return donors.map(d => {
+        if (requestingUser.role === 'DONOR' && d.donor_id === requestingUser.userId) {
+          return d;
+        }
+        return sanitizeDonorForRequester(d);
+      });
     }
 
     return donors;
