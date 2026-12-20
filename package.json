@@ -6,7 +6,9 @@
   "scripts": {
     "start": "node src/server.js",
     "dev": "node src/server.js",
-    "test": "jest --runInBand --detectOpenHandles --forceExit",
+    "test": "node test.js",
+    "test:all": "jest --runInBand --detectOpenHandles --forceExit",
+    "fr": "node test.js",
     "seed": "node src/models/runSeed.js"
   },
   "keywords": [
