@@ -15,6 +15,11 @@ router.patch(
 );
 router.get('/:request_id/donors', controller.rankDonors);
 router.post(
+  '/:request_id/contact-donors',
+  authorizeRoles('HOSPITAL', 'BLOOD_BANK_STAFF', 'ADMIN'),
+  controller.contactDonors
+);
+router.post(
   '/:request_id/escalate',
   authorizeRoles('HOSPITAL', 'BLOOD_BANK_STAFF', 'ADMIN'),
   controller.escalate

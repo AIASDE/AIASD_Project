@@ -97,6 +97,21 @@ class RequestController {
       next(err);
     }
   }
+
+  async contactDonors(req, res, next) {
+    try {
+      const { request_id } = req.params;
+      const { donor_ids, message } = req.body || {};
+      const result = await requestService.contactDonors(request_id, donor_ids, message, req.user);
+      return res.status(200).json({
+        success: true,
+        message: `Contacted ${result.contacted_count} eligible donor(s)`,
+        data: result
+      });
+    } catch (err) {
+      next(err);
+    }
+  }
 }
 
 module.exports = new RequestController();

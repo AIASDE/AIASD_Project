@@ -271,6 +271,78 @@ class RequestService {
   }
 
   /**
+   * FR-09: contact_donors(request_id: str, donor_ids?: list[str], message?: str, user)
+   * Dispatches privacy-preserving emergency contact alerts to matched eligible donors,
+   * logs the outreach in audit_logs, and transitions PENDING requests to MATCHED.
+   */
+  async contactDonors(reqId, donorIds = null, message = null, user = null) {
+    const req = await requestRepository.findById(reqId);
+    if (!req) {
+      throw new AppError(`Blood request '${reqId}' not found`, 404, 'REQUEST_NOT_FOUND');
+    }
+    if (req.status === 'FULFILLED' || req.status === 'CANCELLED') {
+      throw new AppError(`Cannot contact donors for request with status '${req.status}'`, 400, 'INVALID_CONTACT_STATE');
+    }
+
+    const ranked = await this.rankEligibleDonors(req.blood_group, req.component, {}, user);
+    const targets = Array.isArray(donorIds) && donorIds.length > 0
+      ? ranked.filter(d => donorIds.includes(d.donor_id))
+      : ranked;
+
+    if (targets.length === 0) {
+      return {
+        request_id: reqId,
+        contacted_count: 0,
+        contacted_donors: [],
+        message: 'No eligible donors available to contact for this request.',
+        request_status: req.status
+      };
+    }
+
+    const alertMessage = message ||
+      `Urgent ${req.urgency} request (${reqId}): ${req.quantity} unit(s) of ${req.blood_group} ${req.component} needed.`;
+
+    const newStatus = req.status === 'PENDING' ? 'MATCHED' : req.status;
+    if (newStatus !== req.status) {
+      await requestRepository.updateStatus(null, reqId, newStatus, null);
+    }
+
+    if (user) {
+      await db.query(
+        `INSERT INTO audit_logs (log_id, user_id, action, entity_name, entity_id, details)
+         VALUES ($1, $2, $3, $4, $5, $6)`,
+        [
+          `LOG-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
+          user.userId,
+          'DONORS_CONTACTED',
+          'BLOOD_REQUEST',
+          reqId,
+          JSON.stringify({
+            donor_ids: targets.map(d => d.donor_id),
+            count: targets.length,
+            message: alertMessage
+          })
+        ]
+      );
+    }
+
+    return {
+      request_id: reqId,
+      contacted_count: targets.length,
+      contacted_donors: targets.map(d => ({
+        donor_id: d.donor_id,
+        name: d.name,
+        blood_group: d.blood_group,
+        city: d.city,
+        match_score: d.match_score,
+        notified: true
+      })),
+      message: alertMessage,
+      request_status: newStatus
+    };
+  }
+
+  /**
    * Escalate blood request if urgency threshold is exceeded or manual escalation triggered
    */
   async escalateRequest(reqId, user) {

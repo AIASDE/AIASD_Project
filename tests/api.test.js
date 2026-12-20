@@ -92,6 +92,23 @@ describe('End-to-End API Routes Integration Test', () => {
     expect(res.body.data.total_donors).toBeDefined();
   });
 
+  test('POST /api/requests/:request_id/contact-donors contacts eligible donors (FR-09)', async () => {
+    const res = await request(app)
+      .post('/api/requests/REQ-2026-001/contact-donors')
+      .set('Authorization', `Bearer ${hospitalToken}`)
+      .send({});
+
+    expect(res.status).toBe(200);
+    expect(res.body.success).toBe(true);
+    expect(res.body.data.request_id).toBe('REQ-2026-001');
+    expect(res.body.data.contacted_count).toBeGreaterThan(0);
+    expect(res.body.data.request_status).toBe('MATCHED');
+    res.body.data.contacted_donors.forEach(donor => {
+      expect(donor.notified).toBe(true);
+      expect(donor.phone).toBeUndefined(); // Privacy preserved
+    });
+  });
+
   test('Returns 404 for unknown route', async () => {
     const res = await request(app).get('/api/unknown-endpoint');
     expect(res.status).toBe(404);
