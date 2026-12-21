@@ -235,10 +235,11 @@
     try {
       const res = await API.checkCompatibility(donorGroup, recipientGroup, component);
       const d = res.data;
+      const ok = Boolean(d.compatible ?? d.is_compatible);
       resultBox.classList.remove('hidden', 'ok', 'bad');
-      resultBox.classList.add(d.is_compatible ? 'ok' : 'bad');
+      resultBox.classList.add(ok ? 'ok' : 'bad');
       resultBox.innerHTML = `
-        <strong>${d.is_compatible ? 'Compatible Match' : 'Incompatible Pair'}</strong>
+        <strong>${ok ? 'Compatible Match' : 'Incompatible Pair'}</strong>
         <div style="margin-top:4px;">
           Donor <b>${escapeHtml(donorGroup)}</b> &rarr; Recipient <b>${escapeHtml(recipientGroup)}</b> (${escapeHtml(component)})
         </div>
@@ -623,7 +624,7 @@
         await API.createRequest({
           blood_group: document.getElementById('reqBloodGroup').value,
           component: document.getElementById('reqComponent').value,
-          required_quantity: Number(document.getElementById('reqQty').value),
+          quantity: Number(document.getElementById('reqQty').value),
           urgency: document.getElementById('reqUrgency').value,
           required_by: new Date(document.getElementById('reqBy').value).toISOString()
         });
@@ -1220,7 +1221,7 @@
     document.getElementById('bannerPortalBtn'),
     document.getElementById('navPortalBtn')
   ].forEach((el) => {
-    el?.addEventListener('click', () => switchView('portal', 'overview'));
+    el?.addEventListener('click', () => switchView('portal', getRolePolicy(state.user?.role).defaultTab));
   });
 
   portalQuickActionBtn.addEventListener('click', () => {

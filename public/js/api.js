@@ -82,8 +82,8 @@ const API = (() => {
       request('/api/compatibility/check', {
         method: 'POST',
         body: JSON.stringify({
-          donor_blood_group: donorBloodGroup,
-          recipient_blood_group: recipientBloodGroup,
+          donor_group: donorBloodGroup,
+          recipient_group: recipientBloodGroup,
           component
         })
       }),
